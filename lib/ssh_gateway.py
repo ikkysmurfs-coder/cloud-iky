@@ -14,11 +14,11 @@ import websockets
 from websockets.http11 import Response
 from websockets.datastructures import Headers
 
-METADATA_DIR = "/var/lib/cloud-iky/metadata/vps"
-PARENT_META_PATH = "/var/lib/cloud-iky/metadata/parent.json"
+METADATA_DIR = "/home/container/cloud-iky/metadata/vps"
+PARENT_META_PATH = "/home/container/cloud-iky/metadata/parent.json"
 DIST_DIR = "/opt/cloud-iky/dist"
-GATEWAY_LOG = "/var/lib/cloud-iky/logs/ssh-gateway.log"
-WEB_DIR = "/var/lib/cloud-iky/web"
+GATEWAY_LOG = "/home/container/cloud-iky/logs/ssh-gateway.log"
+WEB_DIR = "/home/container/cloud-iky/web"
 WEB_REGISTRY_DIR = os.path.join(WEB_DIR, "registry")
 
 INSTALLER_TEMPLATE = """#!/bin/sh

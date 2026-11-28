@@ -1,6 +1,6 @@
 #!/bin/bash
 
-CLOUDIKY_ROOT="/var/lib/cloud-iky"
+CLOUDIKY_ROOT="/home/container/cloud-iky"
 CLOUDIKY_ROOTFS_DIR="${CLOUDIKY_ROOT}/rootfs"
 CLOUDIKY_METADATA_DIR="${CLOUDIKY_ROOT}/metadata"
 CLOUDIKY_PACKAGES_DIR="${CLOUDIKY_ROOT}/packages"

@@ -21,7 +21,9 @@ fi
 
 echo ""
 
-ln -sf /opt/cloud-iky/setup/cloudiky-cli.sh /usr/local/bin/cloudiky
-chmod +x /usr/local/bin/cloudiky
+mkdir -p /home/container/bin
+ln -sf /opt/cloud-iky/setup/cloudiky-cli.sh /home/container/bin/cloudiky
+chmod +x /opt/cloud-iky/setup/cloudiky-cli.sh
+export PATH="/home/container/bin:${PATH}"
 
 exec /bin/bash
