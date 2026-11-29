@@ -49,7 +49,7 @@ mkdir -p "${CLOUDIKY_TEMPLATES_DIR}/ubuntu-24.04" "${CLOUDIKY_TEMPLATES_DIR}/deb
 
 if [ -z "$(ls -A "${CLOUDIKY_TEMPLATES_DIR}/ubuntu-24.04" 2>/dev/null)" ]; then
     echo "   Membuat template Ubuntu 24.04 ..."
-    proot -0 debootstrap --arch=amd64 noble "${CLOUDIKY_TEMPLATES_DIR}/ubuntu-24.04" http://archive.ubuntu.com/ubuntu/ \
+    proot -0 --link2symlink debootstrap --arch=amd64 noble "${CLOUDIKY_TEMPLATES_DIR}/ubuntu-24.04" http://archive.ubuntu.com/ubuntu/ \
         >> "${CLOUDIKY_LOG_FILE}" 2>&1 \
         && echo "   [OK] Ubuntu 24.04 siap." \
         || { echo "   [GAGAL] Ubuntu 24.04, cek log: ${CLOUDIKY_LOG_FILE}"; CHECK_FAIL=1; }
@@ -59,7 +59,7 @@ fi
 
 if [ -z "$(ls -A "${CLOUDIKY_TEMPLATES_DIR}/debian-12" 2>/dev/null)" ]; then
     echo "   Membuat template Debian 12 ..."
-    proot -0 debootstrap --arch=amd64 bookworm "${CLOUDIKY_TEMPLATES_DIR}/debian-12" http://deb.debian.org/debian/ \
+    proot -0 --link2symlink debootstrap --arch=amd64 bookworm "${CLOUDIKY_TEMPLATES_DIR}/debian-12" http://deb.debian.org/debian/ \
         >> "${CLOUDIKY_LOG_FILE}" 2>&1 \
         && echo "   [OK] Debian 12 siap." \
         || { echo "   [GAGAL] Debian 12, cek log: ${CLOUDIKY_LOG_FILE}"; CHECK_FAIL=1; }
