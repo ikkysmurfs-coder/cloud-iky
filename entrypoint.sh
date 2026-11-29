@@ -8,6 +8,16 @@ ln -sf /opt/cloud-iky/setup/cloudiky-cli.sh /home/container/bin/cloudiky
 chmod +x /opt/cloud-iky/setup/cloudiky-cli.sh
 export PATH="/home/container/bin:${PATH}"
 
+cat > /home/container/bin/addv << 'WRAPEOF'
+#!/bin/bash
+source /opt/cloud-iky/lib/package_manager.sh
+package_add "$1" "$2" "$3" "$4"
+WRAPEOF
+chmod +x /home/container/bin/addv
+
+source /opt/cloud-iky/lib/package_manager.sh
+regenerate_cv_commands
+
 echo ""
 echo "========================================"
 echo "        CLOUD-IKY VPS SYSTEM"

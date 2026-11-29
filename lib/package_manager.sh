@@ -43,4 +43,23 @@ package_add() {
 
     log "INFO" "Paket baru ditambahkan: CV${number} (cpu=${cpu}, ram=${ram}GB, disk=${disk}GB)"
     echo "Paket CV${number} berhasil ditambahkan: ${cpu} core, ${ram}GB RAM, ${disk}GB disk."
+
+    regenerate_cv_commands
+}
+
+regenerate_cv_commands() {
+    mkdir -p /home/container/bin
+    [ -f "$CLOUDIKY_PACKAGES_META" ] || return 0
+
+    local numbers
+    numbers=$(jq -r '.packages[].number' "$CLOUDIKY_PACKAGES_META" 2>/dev/null)
+
+    for n in $numbers; do
+        cat > "/home/container/bin/cv${n}" << WRAPEOF
+#!/bin/bash
+source /opt/cloud-iky/lib/vps_manager.sh
+vps_create ${n} "\$1" "\$2" "\$3" "\$4"
+WRAPEOF
+        chmod +x "/home/container/bin/cv${n}"
+    done
 }

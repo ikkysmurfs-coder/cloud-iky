@@ -60,14 +60,14 @@ vps_create() {
     cgroup_create "$vps_id" "$cpu" "$ram_gb" >/dev/null
 
     if [ "$username" = "root" ]; then
-        chroot "$rootfs" /bin/bash -c "echo 'root:${password}' | chpasswd" \
+        proot -0 --link2symlink -r "$rootfs" /bin/bash -c "echo 'root:${password}' | chpasswd" \
             || die "Gagal set password root di ${vps_id}"
     else
-        chroot "$rootfs" /usr/sbin/useradd -m -s /bin/bash "$username" \
+        proot -0 --link2symlink -r "$rootfs" /usr/sbin/useradd -m -s /bin/bash "$username" \
             || die "Gagal membuat user ${username} di ${vps_id}"
-        chroot "$rootfs" /bin/bash -c "echo '${username}:${password}' | chpasswd" \
+        proot -0 --link2symlink -r "$rootfs" /bin/bash -c "echo '${username}:${password}' | chpasswd" \
             || die "Gagal set password ${username} di ${vps_id}"
-        chroot "$rootfs" usermod -aG sudo "$username" 2>/dev/null
+        proot -0 --link2symlink -r "$rootfs" usermod -aG sudo "$username" 2>/dev/null
     fi
 
     local password_hash
@@ -86,8 +86,8 @@ vps_create() {
     echo "DOMAIN=${parent_domain}" >> "${rootfs}/etc/cloudiky/vps.env"
 
     log "INFO" "Mencoba pasang unzip di rootfs ${vps_id} (best-effort, butuh koneksi internet) ..."
-    chroot "$rootfs" apt-get update -qq >/dev/null 2>&1 \
-        && chroot "$rootfs" apt-get install -y -qq unzip >/dev/null 2>&1 \
+    proot -0 --link2symlink -r "$rootfs" apt-get update -qq >/dev/null 2>&1 \
+        && proot -0 --link2symlink -r "$rootfs" apt-get install -y -qq unzip >/dev/null 2>&1 \
         || log "WARN" "Gagal pasang unzip otomatis di ${vps_id}, user bisa install manual: apt install unzip"
 
     echo "cloudiky" > "${rootfs}/etc/hostname"
