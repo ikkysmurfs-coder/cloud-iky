@@ -30,6 +30,5 @@ jobs:
         with:
           context: .
           push: true
+          no-cache: true
           tags: ghcr.io/${{ github.repository_owner }}/cloud-iky:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max

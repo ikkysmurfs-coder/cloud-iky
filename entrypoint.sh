@@ -3,27 +3,39 @@ source /opt/cloud-iky/lib/common.sh
 
 ensure_dirs
 
+mkdir -p /home/container/bin
+ln -sf /opt/cloud-iky/setup/cloudiky-cli.sh /home/container/bin/cloudiky
+chmod +x /opt/cloud-iky/setup/cloudiky-cli.sh
+export PATH="/home/container/bin:${PATH}"
+
 echo ""
 echo "========================================"
 echo "        CLOUD-IKY VPS SYSTEM"
 echo "========================================"
 echo ""
 
-if is_setup_done; then
+if [ -f "$CLOUDIKY_PARENT_META" ]; then
     domain=$(jq -r '.domain' "$CLOUDIKY_PARENT_META")
-    log "INFO" "Setup sudah selesai sebelumnya. Domain aktif: ${domain}"
-    echo "Setup sudah selesai. Domain aktif: ${domain}"
-    echo "Ketik 'cloudiky status' untuk cek status sistem."
+    status=$(jq -r '.setup_status' "$CLOUDIKY_PARENT_META")
+    echo "Domain       : ${domain}"
+    echo "Status setup : ${status}"
+    if [ "$status" != "complete" ]; then
+        echo "Jalankan 'cloudiky gateway' untuk mengaktifkan SSH/Web Gateway."
+    fi
+    echo "Ketik 'cloudiky status' kapan saja untuk cek ulang."
 else
-    echo "Setup belum selesai."
-    echo "Jalankan: cloudiky setup"
+    echo "Pertama kali nyala. Menjalankan Setup Wizard otomatis ..."
+    echo ""
+    if bash /opt/cloud-iky/setup/step1-install.sh; then
+        echo ""
+        bash /opt/cloud-iky/setup/step2-domain.sh
+        echo ""
+        echo "Lanjut jalankan: cloudiky gateway"
+    else
+        echo ""
+        echo "Setup Wizard berhenti di Step 1. Perbaiki dulu, lalu jalankan manual: cloudiky setup"
+    fi
 fi
 
 echo ""
-
-mkdir -p /home/container/bin
-ln -sf /opt/cloud-iky/setup/cloudiky-cli.sh /home/container/bin/cloudiky
-chmod +x /opt/cloud-iky/setup/cloudiky-cli.sh
-export PATH="/home/container/bin:${PATH}"
-
 exec /bin/bash

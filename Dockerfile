@@ -34,13 +34,7 @@ RUN curl -fsSL -o /usr/local/bin/cloudflared \
     https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
     && chmod +x /usr/local/bin/cloudflared
 
-RUN mkdir -p /var/lib/cloud-iky/rootfs \
-    /var/lib/cloud-iky/metadata \
-    /var/lib/cloud-iky/packages \
-    /var/lib/cloud-iky/web \
-    /var/lib/cloud-iky/logs \
-    /var/lib/cloud-iky/templates \
-    /opt/cloud-iky/dist
+RUN mkdir -p /opt/cloud-iky/dist
 
 WORKDIR /opt/cloud-iky
 

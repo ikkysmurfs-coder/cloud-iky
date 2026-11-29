@@ -22,10 +22,11 @@ log() {
     local ts
     ts=$(date '+%Y-%m-%d %H:%M:%S')
     mkdir -p "$CLOUDIKY_LOGS_DIR"
-    echo "[${ts}] [${level}] ${msg}" | tee -a "$CLOUDIKY_LOG_FILE"
+    echo "[${ts}] [${level}] ${msg}" >> "$CLOUDIKY_LOG_FILE"
 }
 
 die() {
+    echo "ERROR: $*"
     log "ERROR" "$*"
     exit 1
 }

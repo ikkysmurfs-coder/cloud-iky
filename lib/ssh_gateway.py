@@ -14,11 +14,12 @@ import websockets
 from websockets.http11 import Response
 from websockets.datastructures import Headers
 
-METADATA_DIR = "/home/container/cloud-iky/metadata/vps"
-PARENT_META_PATH = "/home/container/cloud-iky/metadata/parent.json"
+CLOUDIKY_ROOT = "/home/container/cloud-iky"
+METADATA_DIR = f"{CLOUDIKY_ROOT}/metadata/vps"
+PARENT_META_PATH = f"{CLOUDIKY_ROOT}/metadata/parent.json"
 DIST_DIR = "/opt/cloud-iky/dist"
-GATEWAY_LOG = "/home/container/cloud-iky/logs/ssh-gateway.log"
-WEB_DIR = "/home/container/cloud-iky/web"
+GATEWAY_LOG = f"{CLOUDIKY_ROOT}/logs/ssh-gateway.log"
+WEB_DIR = f"{CLOUDIKY_ROOT}/web"
 WEB_REGISTRY_DIR = os.path.join(WEB_DIR, "registry")
 
 INSTALLER_TEMPLATE = """#!/bin/sh
@@ -52,6 +53,7 @@ echo "Pemakaian: cloudiky-ssh {domain}/<vps_id>"
 
 
 def log(msg):
+    os.makedirs(os.path.dirname(GATEWAY_LOG), exist_ok=True)
     with open(GATEWAY_LOG, "a") as f:
         f.write(f"{msg}\n")
 
