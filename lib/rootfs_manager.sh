@@ -1,9 +1,6 @@
 #!/bin/bash
 source /opt/cloud-iky/lib/common.sh
 
-CLOUDIKY_IMAGES_DIR="${CLOUDIKY_ROOT}/images"
-CLOUDIKY_MOUNTS_DIR="${CLOUDIKY_ROOT}/mounts"
-
 rootfs_template_path() {
     local distro="$1"
     case "$distro" in
@@ -13,49 +10,41 @@ rootfs_template_path() {
     esac
 }
 
+template_is_complete() {
+    local template_dir="$1"
+    [ -f "${template_dir}/.cloudiky-complete" ]
+}
+
 rootfs_prepare() {
     local vps_id="$1"
     local distro="$2"
-    local disk_gb="$3"
 
-    mkdir -p "$CLOUDIKY_IMAGES_DIR" "$CLOUDIKY_MOUNTS_DIR"
+    mkdir -p "$CLOUDIKY_MOUNTS_DIR"
 
     local template
     template=$(rootfs_template_path "$distro")
     [ -z "$template" ] && die "Distro tidak dikenal: ${distro}"
-    [ -d "$template" ] || die "Template ${distro} belum ada, jalankan 'cloudiky setup' dulu"
+    template_is_complete "$template" || die "Template ${distro} belum siap, jalankan wizard dulu"
 
-    local image_path="${CLOUDIKY_IMAGES_DIR}/${vps_id}.img"
-    local mount_path="${CLOUDIKY_MOUNTS_DIR}/${vps_id}"
+    local target="${CLOUDIKY_MOUNTS_DIR}/${vps_id}"
+    mkdir -p "$target"
 
-    mkdir -p "$mount_path"
+    rsync -aHAX "${template}/" "${target}/" || die "Gagal menyalin template ke rootfs ${vps_id}"
 
-    log "INFO" "Membuat disk image ${disk_gb}GB untuk ${vps_id} ..."
-    fallocate -l "${disk_gb}G" "$image_path" || dd if=/dev/zero of="$image_path" bs=1M count=$((disk_gb * 1024))
-    mkfs.ext4 -q -F "$image_path" || die "Gagal format image ${image_path}"
-
-    mount -o loop "$image_path" "$mount_path" || die "Gagal mount image ${vps_id}"
-
-    log "INFO" "Menyalin template ${distro} ke rootfs ${vps_id} ..."
-    rsync -aHAX "${template}/" "${mount_path}/" || die "Gagal menyalin template ke rootfs ${vps_id}"
-
-    echo "$mount_path"
+    echo "$target"
 }
 
 rootfs_destroy() {
     local vps_id="$1"
-    local mount_path="${CLOUDIKY_MOUNTS_DIR}/${vps_id}"
-    local image_path="${CLOUDIKY_IMAGES_DIR}/${vps_id}.img"
-
-    if mountpoint -q "$mount_path" 2>/dev/null; then
-        umount "$mount_path" || die "Gagal unmount rootfs ${vps_id}, cek proses yang masih pakai"
-    fi
-    rm -rf "$mount_path"
-    rm -f "$image_path"
-    log "INFO" "Rootfs dan disk image ${vps_id} dihapus"
+    rm -rf "${CLOUDIKY_MOUNTS_DIR}/${vps_id}"
 }
 
 rootfs_mount_path() {
     local vps_id="$1"
     echo "${CLOUDIKY_MOUNTS_DIR}/${vps_id}"
+}
+
+rootfs_disk_usage_bytes() {
+    local vps_id="$1"
+    du -sb "${CLOUDIKY_MOUNTS_DIR}/${vps_id}" 2>/dev/null | awk '{print $1}'
 }

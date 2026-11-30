@@ -16,8 +16,14 @@ export CLOUDIKY_WELCOME_SHOWN=1
 [ -f /etc/cloudiky/vps.env ] || return
 source /etc/cloudiky/vps.env
 
-CGROUP_PATH="/sys/fs/cgroup/cloudiky.slice/${VPS_ID}"
+RESET='\033[0m'
+BOLD='\033[1m'
+CYAN='\033[1;36m'
+GREEN='\033[1;32m'
+YELLOW='\033[1;33m'
+RED='\033[1;31m'
 
+echo -e "${CYAN}"
 cat << 'ASCIIEOF'
 
    ██████╗██╗      ██████╗ ██╗   ██╗██████╗       ██╗██╗  ██╗██╗   ██╗
@@ -28,65 +34,33 @@ cat << 'ASCIIEOF'
    ╚═════╝╚══════╝ ╚═════╝  ╚═════╝ ╚═════╝       ╚═╝╚═╝  ╚═╝   ╚═╝
 
 ASCIIEOF
+echo -e "${RESET}"
 
-echo "Welcome Back."
-echo "VPS ID : ${VPS_ID}"
+echo -e "${BOLD}Welcome Back.${RESET}"
+echo -e "VPS ID : ${CYAN}${VPS_ID}${RESET}"
 echo ""
 
-mem_current=0
-mem_max=0
-if [ -f "${CGROUP_PATH}/memory.current" ]; then
-    mem_current=$(cat "${CGROUP_PATH}/memory.current" 2>/dev/null)
-    mem_max=$(cat "${CGROUP_PATH}/memory.max" 2>/dev/null)
-fi
-mem_current_mb=$((mem_current / 1024 / 1024))
-mem_max_mb=$((mem_max / 1024 / 1024))
-mem_percent=0
-[ "$mem_max_mb" -gt 0 ] && mem_percent=$((mem_current_mb * 100 / mem_max_mb))
+mem_total=$(awk '/MemTotal/ {print $2}' /proc/meminfo 2>/dev/null)
+mem_total_mb=$((mem_total / 1024))
+cpu_cores=$(nproc 2>/dev/null || echo "?")
 
-read -r disk_used disk_total < <(df -B1 --output=used,size / 2>/dev/null | tail -n1)
-disk_used_gb=$(awk -v b="$disk_used" 'BEGIN{printf "%.1f", b/1024/1024/1024}')
-disk_total_gb=$(awk -v b="$disk_total" 'BEGIN{printf "%.1f", b/1024/1024/1024}')
+disk_used=$(du -sb --exclude=/proc --exclude=/sys --exclude=/dev / 2>/dev/null | awk '{print $1}')
+disk_used_gb=$(awk -v b="${disk_used:-0}" 'BEGIN{printf "%.2f", b/1024/1024/1024}')
+disk_quota="${DISK_GB:-0}"
 disk_percent=0
-[ -n "$disk_total" ] && [ "$disk_total" -gt 0 ] && disk_percent=$(( (disk_used * 100) / disk_total ))
+[ "$disk_quota" -gt 0 ] 2>/dev/null && disk_percent=$(awk -v u="$disk_used_gb" -v q="$disk_quota" 'BEGIN{printf "%d", (u/q)*100}')
 
-cpu_cores=1
-cpu_period=100000
-if [ -f "${CGROUP_PATH}/cpu.max" ]; then
-    read -r cpu_quota cpu_period < "${CGROUP_PATH}/cpu.max"
-    if [ "$cpu_quota" != "max" ] && [ "$cpu_period" -gt 0 ]; then
-        cpu_cores=$((cpu_quota / cpu_period))
-    fi
-fi
+disk_color="$GREEN"
+[ "$disk_percent" -ge 85 ] 2>/dev/null && disk_color="$RED"
+[ "$disk_percent" -ge 60 ] && [ "$disk_percent" -lt 85 ] 2>/dev/null && disk_color="$YELLOW"
 
-cpu_load_percent=0
-if [ -f "${CGROUP_PATH}/cpu.stat" ]; then
-    usage1=$(awk '/usage_usec/ {print $2}' "${CGROUP_PATH}/cpu.stat")
-    sleep 0.4
-    usage2=$(awk '/usage_usec/ {print $2}' "${CGROUP_PATH}/cpu.stat")
-    delta=$((usage2 - usage1))
-    window_usec=$((400000 * cpu_cores))
-    [ "$window_usec" -gt 0 ] && cpu_load_percent=$((delta * 100 / window_usec))
-    [ "$cpu_load_percent" -gt 100 ] && cpu_load_percent=100
-fi
-
-printf "+--------------------------------------------------+\n"
-printf "| %-10s | %-37s |\n" "RAM" "${mem_current_mb} MB / ${mem_max_mb} MB (${mem_percent}%)"
-printf "| %-10s | %-37s |\n" "DISK" "${disk_used_gb} GB / ${disk_total_gb} GB (${disk_percent}%)"
-printf "| %-10s | %-37s |\n" "CPU" "${cpu_cores} core / ${cpu_cores} thread (alokasi)"
-printf "| %-10s | %-37s |\n" "CPU LOAD" "${cpu_load_percent}% dari alokasi"
-printf "+--------------------------------------------------+\n"
-
+echo -e "${BOLD}┌──────────────────────────────────────────────────┐${RESET}"
+printf "${BOLD}│${RESET} %-10s ${BOLD}│${RESET} %-38s ${BOLD}│${RESET}\n" "RAM" "${mem_total_mb} MB (alokasi paket)"
+printf "${BOLD}│${RESET} %-10s ${BOLD}│${RESET} %-38s ${BOLD}│${RESET}\n" "CPU" "${cpu_cores} core (alokasi paket)"
+printf "${BOLD}│${RESET} %-10s ${BOLD}│${RESET} $(echo -e "${disk_color}")%-38s$(echo -e "${RESET}") ${BOLD}│${RESET}\n" "DISK" "${disk_used_gb} GB / ${disk_quota} GB (${disk_percent}%)"
+echo -e "${BOLD}└──────────────────────────────────────────────────┘${RESET}"
 echo ""
-if [ "$mem_percent" -ge 85 ]; then
-    echo "Rekomendasi: RAM hampir penuh (${mem_percent}%). Pertimbangkan upgrade paket atau matikan proses yang tidak perlu."
-elif [ "$disk_percent" -ge 85 ]; then
-    echo "Rekomendasi: Disk hampir penuh (${disk_percent}%). Bersihkan file lama atau upgrade paket disk."
-elif [ "$cpu_load_percent" -ge 90 ]; then
-    echo "Rekomendasi: Beban CPU tinggi (${cpu_load_percent}%). Cek proses yang memakan resource dengan 'top'."
-else
-    echo "Rekomendasi: Resource VPS dalam kondisi aman."
-fi
+echo -e "Ketik ${BOLD}duration${RESET} untuk info lengkap sisa waktu VPS."
 echo ""
 BRANDEOF
     chmod +x "${rootfs}/etc/profile.d/99-cloudiky-welcome.sh"

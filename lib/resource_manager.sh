@@ -5,13 +5,14 @@ CGROUP_ROOT="/sys/fs/cgroup"
 CGROUP_SLICE="${CGROUP_ROOT}/cloudiky.slice"
 
 cgroup_init_slice() {
-    cgroup_v2_writable || die "cgroups v2 tidak writable. Pastikan Wings men-delegasikan cgroup ke container."
+    cgroup_v2_writable || return 1
     mkdir -p "$CGROUP_SLICE"
     for ctrl in cpu memory pids; do
         if grep -qw "$ctrl" "${CGROUP_ROOT}/cgroup.controllers" 2>/dev/null; then
             echo "+${ctrl}" > "${CGROUP_ROOT}/cgroup.subtree_control" 2>/dev/null
         fi
     done
+    return 0
 }
 
 cgroup_create() {
@@ -20,7 +21,11 @@ cgroup_create() {
     local ram_gb="$3"
     local pids_max="${4:-1024}"
 
-    cgroup_init_slice
+    if ! cgroup_init_slice; then
+        log "WARN" "cgroups v2 tidak writable, VPS ${vps_id} pakai fallback ulimit+cpulimit"
+        return 1
+    fi
+
     local cg_path="${CGROUP_SLICE}/${vps_id}"
     mkdir -p "$cg_path"
 

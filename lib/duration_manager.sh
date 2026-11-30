@@ -54,28 +54,49 @@ EOF
 #!/bin/bash
 source /etc/cloudiky/vps.env
 
-echo "VPS ID         : ${VPS_ID}"
-echo "Durasi         : ${DURATION_RAW}"
+RESET='\033[0m'
+BOLD='\033[1m'
+CYAN='\033[1;36m'
+GREEN='\033[1;32m'
+YELLOW='\033[1;33m'
+RED='\033[1;31m'
+
+disk_used=$(du -sb --exclude=/proc --exclude=/sys --exclude=/dev / 2>/dev/null | awk '{print $1}')
+disk_used_gb=$(awk -v b="${disk_used:-0}" 'BEGIN{printf "%.2f", b/1024/1024/1024}')
+disk_quota="${DISK_GB:-?}"
+
+mem_total=$(awk '/MemTotal/ {print $2}' /proc/meminfo 2>/dev/null)
+mem_total_gb=$(awk -v k="${mem_total:-0}" 'BEGIN{printf "%.1f", k/1024/1024}')
+cpu_cores=$(nproc 2>/dev/null || echo "?")
+
+echo -e "${BOLD}┌────────────────────────────────────────────┐${RESET}"
+printf "${BOLD}│${RESET} ${CYAN}VPS %-39s${RESET} ${BOLD}│${RESET}\n" "${VPS_ID}"
+echo -e "${BOLD}├────────────────────────────────────────────┤${RESET}"
+printf "${BOLD}│${RESET} %-12s: %-29s ${BOLD}│${RESET}\n" "CPU"  "${cpu_cores} core"
+printf "${BOLD}│${RESET} %-12s: %-29s ${BOLD}│${RESET}\n" "RAM"  "${mem_total_gb} GB"
+printf "${BOLD}│${RESET} %-12s: %-29s ${BOLD}│${RESET}\n" "Disk" "${disk_used_gb} GB / ${disk_quota} GB"
+echo -e "${BOLD}├────────────────────────────────────────────┤${RESET}"
 
 if [ "${EXPIRES_AT}" = "0" ]; then
-    echo "Status         : Tidak kedaluwarsa (permanen)"
-    exit 0
-fi
-
-now=$(date +%s)
-remaining=$((EXPIRES_AT - now))
-
-echo "Dibuat pada    : $(date -d @${CREATED_AT} '+%Y-%m-%d %H:%M:%S')"
-echo "Kedaluwarsa    : $(date -d @${EXPIRES_AT} '+%Y-%m-%d %H:%M:%S')"
-
-if [ "$remaining" -le 0 ]; then
-    echo "Status         : SUDAH KEDALUWARSA"
+    printf "${BOLD}│${RESET} %-12s: ${GREEN}%-29s${RESET} ${BOLD}│${RESET}\n" "Durasi" "permanen"
 else
-    days=$((remaining / 86400))
-    hours=$(((remaining % 86400) / 3600))
-    minutes=$(((remaining % 3600) / 60))
-    echo "Sisa waktu     : ${days} hari ${hours} jam ${minutes} menit"
+    now=$(date +%s)
+    remaining=$((EXPIRES_AT - now))
+    printf "${BOLD}│${RESET} %-12s: %-29s ${BOLD}│${RESET}\n" "Dibuat" "$(date -d @${CREATED_AT} '+%Y-%m-%d %H:%M')"
+    printf "${BOLD}│${RESET} %-12s: %-29s ${BOLD}│${RESET}\n" "Kedaluwarsa" "$(date -d @${EXPIRES_AT} '+%Y-%m-%d %H:%M')"
+    if [ "$remaining" -le 0 ]; then
+        printf "${BOLD}│${RESET} %-12s: ${RED}%-29s${RESET} ${BOLD}│${RESET}\n" "Status" "SUDAH KEDALUWARSA"
+    else
+        days=$((remaining / 86400))
+        hours=$(((remaining % 86400) / 3600))
+        minutes=$(((remaining % 3600) / 60))
+        color="$GREEN"
+        [ "$days" -lt 3 ] && color="$YELLOW"
+        [ "$days" -lt 1 ] && color="$RED"
+        printf "${BOLD}│${RESET} %-12s: ${color}%-29s${RESET} ${BOLD}│${RESET}\n" "Sisa waktu" "${days}h ${hours}j ${minutes}m"
+    fi
 fi
+echo -e "${BOLD}└────────────────────────────────────────────┘${RESET}"
 DUREOF
     chmod +x "${rootfs}/usr/local/bin/duration"
 }

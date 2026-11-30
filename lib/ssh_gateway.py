@@ -7,7 +7,7 @@ import struct
 import fcntl
 import termios
 import signal
-import sys
+import time
 
 import aiohttp
 import websockets
@@ -21,6 +21,9 @@ DIST_DIR = "/opt/cloud-iky/dist"
 GATEWAY_LOG = f"{CLOUDIKY_ROOT}/logs/ssh-gateway.log"
 WEB_DIR = f"{CLOUDIKY_ROOT}/web"
 WEB_REGISTRY_DIR = os.path.join(WEB_DIR, "registry")
+FAKEPROC_DIR = f"{CLOUDIKY_ROOT}/metadata/fakeproc"
+DOWNLOADS_COUNTER = f"{CLOUDIKY_ROOT}/metadata/downloads.count"
+CONNECTIONS_COUNTER = f"{CLOUDIKY_ROOT}/metadata/connections.count"
 
 INSTALLER_TEMPLATE = """#!/bin/sh
 set -e
@@ -58,6 +61,18 @@ def log(msg):
         f.write(f"{msg}\n")
 
 
+def counter_increment(path):
+    try:
+        val = 0
+        if os.path.isfile(path):
+            with open(path) as f:
+                val = int(f.read().strip() or "0")
+        with open(path, "w") as f:
+            f.write(str(val + 1))
+    except Exception:
+        pass
+
+
 def load_vps_meta(vps_id):
     path = os.path.join(METADATA_DIR, f"{vps_id}.json")
     if not os.path.isfile(path):
@@ -73,24 +88,25 @@ def verify_password(meta, password):
     return crypt.crypt(password, stored_hash) == stored_hash
 
 
-def load_web_registry(vps_id, name):
-    path = os.path.join(WEB_REGISTRY_DIR, f"{vps_id}-{name}.json")
+def load_web_registry_by_host(host_header):
+    if not host_header:
+        return None
+    hostname = host_header.split(":")[0].strip().lower()
+    path = os.path.join(WEB_REGISTRY_DIR, f"{hostname}.json")
     if not os.path.isfile(path):
         return None
     with open(path) as f:
         return json.load(f)
 
 
-async def proxy_web_request(parts, request):
-    vps_id = parts[0]
-    name = parts[1]
-    rest = "/".join(parts[2:])
-
-    entry = load_web_registry(vps_id, name)
+async def proxy_web_request(request):
+    host_header = request.headers.get("Host", "")
+    entry = load_web_registry_by_host(host_header)
     if not entry:
         return Response(404, "Not Found", Headers(), b"website tidak ditemukan")
 
     port = entry["port"]
+    rest = request.path.lstrip("/")
     target_url = f"http://127.0.0.1:{port}/{rest}"
 
     try:
@@ -98,8 +114,7 @@ async def proxy_web_request(parts, request):
             async with session.get(target_url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
                 body = await resp.read()
                 headers = Headers()
-                content_type = resp.headers.get("Content-Type", "application/octet-stream")
-                headers["Content-Type"] = content_type
+                headers["Content-Type"] = resp.headers.get("Content-Type", "application/octet-stream")
                 headers["Content-Length"] = str(len(body))
                 return Response(resp.status, "OK", headers, body)
     except Exception:
@@ -115,6 +130,7 @@ def get_domain():
 
 async def process_request(connection, request):
     if request.path == "/install/cloudiky-ssh":
+        counter_increment(DOWNLOADS_COUNTER)
         body = INSTALLER_TEMPLATE.format(domain=get_domain()).encode()
         headers = Headers()
         headers["Content-Type"] = "text/x-shellscript"
@@ -133,10 +149,11 @@ async def process_request(connection, request):
         return Response(200, "OK", headers, body)
 
     is_upgrade = request.headers.get("Upgrade", "").lower() == "websocket"
-    parts = [p for p in request.path.strip("/").split("/") if p]
+    own_domain = get_domain()
+    host_header = (request.headers.get("Host", "") or "").split(":")[0].strip().lower()
 
-    if len(parts) >= 2 and not is_upgrade:
-        return await proxy_web_request(parts, request)
+    if not is_upgrade and host_header and host_header != own_domain:
+        return await proxy_web_request(request)
 
     return None
 
@@ -205,18 +222,16 @@ async def handler(websocket):
         await websocket.close()
         return
 
-    if meta.get("status") != "active":
+    if meta.get("status") not in ("active",):
         await websocket.send("VPS tidak aktif.\n")
         await websocket.close()
         return
 
     expires_at = meta.get("expires_at", 0)
-    if expires_at != 0:
-        import time
-        if time.time() > expires_at:
-            await websocket.send("VPS sudah kedaluwarsa.\n")
-            await websocket.close()
-            return
+    if expires_at != 0 and time.time() > expires_at:
+        await websocket.send("VPS sudah kedaluwarsa.\n")
+        await websocket.close()
+        return
 
     await websocket.send("Password: ")
     try:
@@ -232,8 +247,10 @@ async def handler(websocket):
         return
 
     log(f"AUTH_OK vps={vps_id}")
+    counter_increment(CONNECTIONS_COUNTER)
 
     rootfs = meta["rootfs_path"]
+    fake_dir = os.path.join(FAKEPROC_DIR, vps_id)
     pid, master_fd = pty.fork()
 
     if pid == 0:
@@ -242,6 +259,8 @@ async def handler(websocket):
             [
                 "proot", "-r", rootfs, "-w", "/root",
                 "-b", "/proc", "-b", "/sys", "-b", "/dev",
+                "-b", f"{fake_dir}/meminfo:/proc/meminfo",
+                "-b", f"{fake_dir}/cpuinfo:/proc/cpuinfo",
                 "-b", f"{WEB_DIR}:/var/lib/cloudiky-web",
                 "--kill-on-exit", "-0",
                 "/bin/bash", "-l",

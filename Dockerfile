@@ -12,7 +12,7 @@ ENV TZ=Asia/Jakarta
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl wget gnupg jq openssl \
-    proot debootstrap \
+    proot debootstrap cpulimit \
     iproute2 iptables \
     cgroup-tools \
     quota xfsprogs \
