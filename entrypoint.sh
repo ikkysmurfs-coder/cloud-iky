@@ -18,17 +18,9 @@ install_bare_commands
 regenerate_cv_commands
 
 clear
-print_banner
-echo -e "${C_BOLD}Welcome Back, Dev.${C_RESET}"
-echo ""
-print_welcome_table
-echo ""
+status
 
-if [ -f "$CLOUDIKY_PARENT_META" ]; then
-    say "BOOT" "Setup sudah pernah dijalankan."
-    echo ""
-    status
-else
+if [ ! -f "$CLOUDIKY_PARENT_META" ]; then
     echo -e "${C_YELLOW}Mau Melakukan Wizard? y/n${C_RESET}"
     read -rp "> " ans
     echo ""
@@ -40,4 +32,4 @@ else
 fi
 
 echo ""
-exec /bin/bash
+exec /bin/bash --norc --noprofile
